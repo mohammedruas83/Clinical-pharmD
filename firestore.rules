@@ -1,0 +1,454 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.uid == 'gw7TPTozBLcn8UX1yotmkE1Ct862' ||
+        (isVerified() && request.auth.token.email == 'mohammedmoit2002@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUrl(val) {
+      return val is string && val.size() <= 800 && (val == '' || val.matches('^https?://.*'));
+    }
+
+    // Entity Validators (Anti-Update-Gap)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'college', 'studyYear', 'photoURL', 'provider', 'role', 'theme', 'createdAt', 'lastLoginAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('college' in data) || (data.college is string && data.college.size() <= 160))
+        && (!('studyYear' in data) || (data.studyYear is string && data.studyYear.size() <= 60))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 60))
+        && data.role in ['student', 'professional', 'admin']
+        && (!('theme' in data) || data.theme in ['light', 'dark'])
+        && data.createdAt is timestamp
+        && (!('lastLoginAt' in data) || data.lastLoginAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 200
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookmark(data) {
+      return data.keys().hasAll(['uid', 'itemType', 'itemId', 'title', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'itemType', 'itemId', 'title', 'subtitle', 'createdAt'])
+        && isValidId(data.uid)
+        && data.itemType in ['disease', 'pharma', 'drug', 'case']
+        && isValidId(data.itemId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 200))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProgress(data) {
+      return data.keys().hasAll(['uid', 'topicId', 'subject', 'completed', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'topicId', 'subject', 'completed', 'personalNote', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidId(data.topicId)
+        && data.subject in ['pharmacotherapeutics', 'pharmacology', 'case']
+        && data.completed is bool
+        && (!('personalNote' in data) || (data.personalNote is string && data.personalNote.size() <= 5000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMcqAttempt(data) {
+      return data.keys().hasAll(['uid', 'examStyle', 'score', 'total', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'examStyle', 'score', 'total', 'createdAt'])
+        && isValidId(data.uid)
+        && data.examStyle is string && data.examStyle.size() >= 1 && data.examStyle.size() <= 60
+        && data.score is number && data.score >= 0 && data.score <= 200
+        && data.total is number && data.total >= 1 && data.total <= 200
+        && data.score <= data.total
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTopic(data) {
+      return data.keys().hasAll(['id', 'subject', 'category', 'title', 'summary', 'sourceType', 'published', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'subject', 'category', 'title', 'summary', 'sourceType', 'published', 'pdfUrl', 'diagramUrl', 'sections', 'keyPoints', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.subject in ['pharmacotherapeutics', 'pharmacology']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000
+        && data.sourceType in ['textbook', 'guideline', 'combined']
+        && data.published is bool
+        && (!('pdfUrl' in data) || isValidUrl(data.pdfUrl))
+        && (!('diagramUrl' in data) || isValidUrl(data.diagramUrl))
+        && (!('sections' in data) || (data.sections is map && data.sections.size() <= 25))
+        && (!('keyPoints' in data) || (data.keyPoints is list && data.keyPoints.size() <= 20 && (data.keyPoints.size() == 0 || data.keyPoints[0] is string)))
+        && isValidId(data.authorId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDrug(data) {
+      return data.keys().hasAll(['id', 'genericName', 'drugClass', 'category', 'moa', 'indications', 'published', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'genericName', 'drugClass', 'prototype', 'category', 'moa', 'effects', 'indications', 'adultDose', 'route', 'pharmacokinetics', 'adrs', 'contraindications', 'interactions', 'renalAdjustment', 'hepaticPrecautions', 'monitoring', 'counselling', 'clinicalPearls', 'sourceType', 'published', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.genericName is string && data.genericName.size() >= 1 && data.genericName.size() <= 140
+        && data.drugClass is string && data.drugClass.size() >= 1 && data.drugClass.size() <= 140
+        && (!('prototype' in data) || (data.prototype is string && data.prototype.size() <= 120))
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+        && data.moa is string && data.moa.size() >= 1 && data.moa.size() <= 1500
+        && (!('effects' in data) || (data.effects is string && data.effects.size() <= 1000))
+        && data.indications is string && data.indications.size() >= 1 && data.indications.size() <= 1000
+        && (!('adultDose' in data) || (data.adultDose is string && data.adultDose.size() <= 600))
+        && (!('route' in data) || (data.route is string && data.route.size() <= 160))
+        && (!('pharmacokinetics' in data) || (data.pharmacokinetics is string && data.pharmacokinetics.size() <= 1200))
+        && (!('adrs' in data) || (data.adrs is string && data.adrs.size() <= 1000))
+        && (!('contraindications' in data) || (data.contraindications is string && data.contraindications.size() <= 1000))
+        && (!('interactions' in data) || (data.interactions is string && data.interactions.size() <= 1000))
+        && (!('renalAdjustment' in data) || (data.renalAdjustment is string && data.renalAdjustment.size() <= 800))
+        && (!('hepaticPrecautions' in data) || (data.hepaticPrecautions is string && data.hepaticPrecautions.size() <= 800))
+        && (!('monitoring' in data) || (data.monitoring is string && data.monitoring.size() <= 800))
+        && (!('counselling' in data) || (data.counselling is string && data.counselling.size() <= 1000))
+        && (!('clinicalPearls' in data) || (data.clinicalPearls is string && data.clinicalPearls.size() <= 1000))
+        && (!('sourceType' in data) || data.sourceType in ['textbook', 'guideline', 'combined'])
+        && data.published is bool
+        && isValidId(data.authorId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClinicalCase(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'difficulty', 'patientSummary', 'diagnosis', 'published', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'title', 'category', 'difficulty', 'patientSummary', 'chiefComplaint', 'presentHistory', 'pastHistory', 'medications', 'vitals', 'labs', 'diagnosis', 'answerKey', 'published', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+        && data.difficulty in ['Introductory', 'Intermediate', 'Advanced']
+        && data.patientSummary is string && data.patientSummary.size() >= 1 && data.patientSummary.size() <= 300
+        && (!('chiefComplaint' in data) || (data.chiefComplaint is string && data.chiefComplaint.size() <= 500))
+        && (!('presentHistory' in data) || (data.presentHistory is string && data.presentHistory.size() <= 1500))
+        && (!('pastHistory' in data) || (data.pastHistory is string && data.pastHistory.size() <= 1000))
+        && (!('medications' in data) || (data.medications is string && data.medications.size() <= 1000))
+        && (!('vitals' in data) || (data.vitals is string && data.vitals.size() <= 500))
+        && (!('labs' in data) || (data.labs is string && data.labs.size() <= 1000))
+        && data.diagnosis is string && data.diagnosis.size() >= 1 && data.diagnosis.size() <= 300
+        && (!('answerKey' in data) || (data.answerKey is string && data.answerKey.size() <= 2500))
+        && data.published is bool
+        && isValidId(data.authorId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMcq(data) {
+      return data.keys().hasAll(['id', 'subject', 'examStyle', 'question', 'options', 'correctIndex', 'explanation', 'published', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'subject', 'examStyle', 'difficulty', 'question', 'options', 'correctIndex', 'explanation', 'wrongExplanations', 'published', 'authorId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.subject in ['Pharmacology', 'Pharmacotherapeutics', 'Clinical Case']
+        && data.examStyle in ['SPLE', 'OPRA', 'NAPLEX', 'DHA', 'General']
+        && (!('difficulty' in data) || data.difficulty in ['Easy', 'Moderate', 'Hard'])
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 1500
+        && data.options is list && data.options.size() == 4 && data.options[0] is string
+        && data.correctIndex is number && data.correctIndex >= 0 && data.correctIndex <= 3
+        && data.explanation is string && data.explanation.size() >= 1 && data.explanation.size() <= 1500
+        && (!('wrongExplanations' in data) || (data.wrongExplanations is list && data.wrongExplanations.size() <= 4 && (data.wrongExplanations.size() == 0 || data.wrongExplanations[0] is string)))
+        && data.published is bool
+        && isValidId(data.authorId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAsset(data) {
+      return data.keys().hasAll(['id', 'title', 'assetType', 'category', 'url', 'published', 'authorId', 'createdAt'])
+        && data.keys().hasOnly(['id', 'title', 'assetType', 'category', 'url', 'published', 'authorId', 'createdAt'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.assetType in ['pdf', 'diagram']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+        && isValidUrl(data.url) && data.url.size() > 0
+        && data.published is bool
+        && isValidId(data.authorId)
+        && data.createdAt is timestamp;
+    }
+
+    // Admins registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(uid) && isAdmin();
+    }
+
+    // User Profiles (non-PII)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isOwner(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role in ['student', 'professional']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isValidUserProfile(incoming())
+        && (
+          isAdmin() ||
+          (
+            isOwner(uid)
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().role == existing().role
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'college', 'studyYear', 'photoURL', 'provider', 'theme', 'lastLoginAt', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+
+      // Isolated Private PII
+      match /private/{docId} {
+        allow get: if isValidId(uid) && isValidId(docId) && (isOwner(uid) || isAdmin());
+        allow list: if isAdmin();
+        allow create: if isValidId(uid) && isValidId(docId)
+          && isOwner(uid)
+          && isValidUserPrivate(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(docId)
+          && isValidUserPrivate(incoming())
+          && isOwner(uid)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(docId) && isAdmin();
+      }
+
+      // User Bookmarks
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(uid) && isValidId(bookmarkId) && (isOwner(uid) || isAdmin());
+        allow list: if isOwner(uid) || isAdmin();
+        allow create: if isValidId(uid) && isValidId(bookmarkId)
+          && isOwner(uid)
+          && isValidBookmark(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow delete: if isValidId(uid) && isValidId(bookmarkId) && (isOwner(uid) || isAdmin());
+      }
+
+      // User Study Progress & Personal Notes
+      match /progress/{topicId} {
+        allow get: if isValidId(uid) && isValidId(topicId) && (isOwner(uid) || isAdmin());
+        allow list: if isOwner(uid) || isAdmin();
+        allow create: if isValidId(uid) && isValidId(topicId)
+          && isOwner(uid)
+          && isValidProgress(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().topicId == topicId
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(topicId)
+          && isOwner(uid)
+          && isValidProgress(incoming())
+          && incoming().uid == existing().uid
+          && incoming().topicId == existing().topicId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'personalNote', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(topicId) && (isOwner(uid) || isAdmin());
+      }
+
+      // User MCQ Practice Exam Attempts
+      match /mcqAttempts/{attemptId} {
+        allow get: if isValidId(uid) && isValidId(attemptId) && (isOwner(uid) || isAdmin());
+        allow list: if isOwner(uid) || isAdmin();
+        allow create: if isValidId(uid) && isValidId(attemptId)
+          && isOwner(uid)
+          && isValidMcqAttempt(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow delete: if isValidId(uid) && isValidId(attemptId) && (isOwner(uid) || isAdmin());
+      }
+    }
+
+    // Curriculum Collections (Admin-Write, Published-Only Public Read)
+    match /topics/{topicId} {
+      allow get: if isValidId(topicId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(topicId) && isAdmin() && isValidTopic(incoming())
+        && incoming().id == topicId && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(topicId) && isValidTopic(incoming()) && isAdmin()
+        && incoming().id == existing().id && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(topicId) && isAdmin();
+    }
+
+    match /drugs/{drugId} {
+      allow get: if isValidId(drugId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(drugId) && isAdmin() && isValidDrug(incoming())
+        && incoming().id == drugId && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(drugId) && isValidDrug(incoming()) && isAdmin()
+        && incoming().id == existing().id && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(drugId) && isAdmin();
+    }
+
+    match /clinicalCases/{caseId} {
+      allow get: if isValidId(caseId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(caseId) && isAdmin() && isValidClinicalCase(incoming())
+        && incoming().id == caseId && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(caseId) && isValidClinicalCase(incoming()) && isAdmin()
+        && incoming().id == existing().id && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(caseId) && isAdmin();
+    }
+
+    match /mcqs/{mcqId} {
+      allow get: if isValidId(mcqId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(mcqId) && isAdmin() && isValidMcq(incoming())
+        && incoming().id == mcqId && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(mcqId) && isValidMcq(incoming()) && isAdmin()
+        && incoming().id == existing().id && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(mcqId) && isAdmin();
+    }
+
+    match /assets/{assetId} {
+      allow get: if isValidId(assetId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(assetId) && isAdmin() && isValidAsset(incoming())
+        && incoming().id == assetId && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(assetId) && isValidAsset(incoming()) && isAdmin()
+        && incoming().id == existing().id && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(assetId) && isAdmin();
+    }
+
+    // Paid Access Validators
+    function isValidPaidAccess(data) {
+      return data.keys().hasAll(['uid', 'active', 'grantedBy', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'active', 'planTitle', 'displayName', 'email', 'note', 'grantedBy', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.active is bool
+        && (!('planTitle' in data) || (data.planTitle is string && data.planTitle.size() <= 100))
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 500))
+        && isValidId(data.grantedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentRequest(data) {
+      return data.keys().hasAll(['id', 'uid', 'displayName', 'email', 'planId', 'planTitle', 'price', 'method', 'referenceCode', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'displayName', 'email', 'planId', 'planTitle', 'price', 'method', 'referenceCode', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 200
+        && data.planId is string && data.planId.size() >= 1 && data.planId.size() <= 60
+        && data.planTitle is string && data.planTitle.size() >= 1 && data.planTitle.size() <= 100
+        && data.price is string && data.price.size() >= 1 && data.price.size() <= 20
+        && data.method in ['card', 'upi', 'bank']
+        && data.referenceCode is string && data.referenceCode.size() >= 3 && data.referenceCode.size() <= 120
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Paid Access Registry (Admin-Write ONLY — users can read only their own record)
+    match /paidAccess/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAdmin() && isValidPaidAccess(incoming())
+        && incoming().uid == uid
+        && incoming().grantedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isAdmin() && isValidPaidAccess(incoming())
+        && incoming().uid == existing().uid
+        && incoming().grantedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Payment Unlock Requests (Signed-in users may create pending request; only Admin approves/rejects)
+    match /paymentRequests/{reqId} {
+      allow get: if isValidId(reqId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(reqId) && isSignedIn() && isValidPaymentRequest(incoming())
+        && incoming().id == reqId
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reqId) && isAdmin() && isValidPaymentRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(reqId) && isAdmin();
+    }
+    // Login Activity Audit Log (Signed-in users create their own log; only Admin reads/deletes; immutable)
+    function isValidLoginLog(data) {
+      return data.keys().hasAll(['id', 'uid', 'displayName', 'eventType', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'displayName', 'email', 'college', 'studyYear', 'eventType', 'device', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('college' in data) || (data.college is string && data.college.size() <= 160))
+        && (!('studyYear' in data) || (data.studyYear is string && data.studyYear.size() <= 60))
+        && data.eventType in ['login', 'signup']
+        && (!('device' in data) || (data.device is string && data.device.size() <= 100))
+        && data.createdAt is timestamp;
+    }
+
+    match /loginLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isSignedIn()
+        && isValidLoginLog(incoming())
+        && incoming().id == logId
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+  }
+}

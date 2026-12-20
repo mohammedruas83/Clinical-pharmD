@@ -1,0 +1,249 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account profile, student details, and preferences stored on sign-up and sign-in.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 200 },
+        "college": { "type": "string", "maxLength": 160 },
+        "studyYear": { "type": "string", "maxLength": 60 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "provider": { "type": "string", "maxLength": 60 },
+        "role": { "type": "string", "enum": ["student", "professional", "admin"] },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastLoginAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated private user PII (email).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Saved topic, drug, or clinical case bookmark for a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemType": { "type": "string", "enum": ["disease", "pharma", "drug", "case"] },
+        "itemId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "subtitle": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "itemType", "itemId", "title", "createdAt"]
+    },
+    "StudyProgress": {
+      "title": "StudyProgress",
+      "description": "User completion status and personal study note for a topic.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "topicId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subject": { "type": "string", "enum": ["pharmacotherapeutics", "pharmacology", "case"] },
+        "completed": { "type": "boolean" },
+        "personalNote": { "type": "string", "maxLength": 5000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "topicId", "subject", "completed", "updatedAt"]
+    },
+    "McqAttempt": {
+      "title": "McqAttempt",
+      "description": "Completed MCQ practice exam record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "examStyle": { "type": "string", "maxLength": 60 },
+        "score": { "type": "number" },
+        "total": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "examStyle", "score", "total", "createdAt"]
+    },
+    "TopicRecord": {
+      "title": "TopicRecord",
+      "description": "Admin-managed Pharmacotherapeutics or Pharmacology study topic.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subject": { "type": "string", "enum": ["pharmacotherapeutics", "pharmacology"] },
+        "category": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "sourceType": { "type": "string", "enum": ["textbook", "guideline", "combined"] },
+        "published": { "type": "boolean" },
+        "pdfUrl": { "type": "string", "maxLength": 500 },
+        "diagramUrl": { "type": "string", "maxLength": 500 },
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "subject", "category", "title", "summary", "sourceType", "published", "authorId", "createdAt", "updatedAt"]
+    },
+    "DrugRecord": {
+      "title": "DrugRecord",
+      "description": "Admin-managed drug database monograph entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "genericName": { "type": "string", "maxLength": 140 },
+        "drugClass": { "type": "string", "maxLength": 140 },
+        "prototype": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 100 },
+        "moa": { "type": "string", "maxLength": 1500 },
+        "effects": { "type": "string", "maxLength": 1000 },
+        "indications": { "type": "string", "maxLength": 1000 },
+        "adultDose": { "type": "string", "maxLength": 600 },
+        "route": { "type": "string", "maxLength": 160 },
+        "pharmacokinetics": { "type": "string", "maxLength": 1200 },
+        "adrs": { "type": "string", "maxLength": 1000 },
+        "contraindications": { "type": "string", "maxLength": 1000 },
+        "interactions": { "type": "string", "maxLength": 1000 },
+        "renalAdjustment": { "type": "string", "maxLength": 800 },
+        "hepaticPrecautions": { "type": "string", "maxLength": 800 },
+        "monitoring": { "type": "string", "maxLength": 800 },
+        "counselling": { "type": "string", "maxLength": 1000 },
+        "clinicalPearls": { "type": "string", "maxLength": 1000 },
+        "sourceType": { "type": "string", "enum": ["textbook", "guideline", "combined"] },
+        "published": { "type": "boolean" },
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "genericName", "drugClass", "category", "moa", "indications", "published", "authorId", "createdAt", "updatedAt"]
+    },
+    "ClinicalCaseRecord": {
+      "title": "ClinicalCaseRecord",
+      "description": "Admin-managed clinical pharmacy patient scenario.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 100 },
+        "difficulty": { "type": "string", "enum": ["Introductory", "Intermediate", "Advanced"] },
+        "patientSummary": { "type": "string", "maxLength": 300 },
+        "chiefComplaint": { "type": "string", "maxLength": 500 },
+        "presentHistory": { "type": "string", "maxLength": 1500 },
+        "diagnosis": { "type": "string", "maxLength": 300 },
+        "published": { "type": "boolean" },
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "difficulty", "patientSummary", "diagnosis", "published", "authorId", "createdAt", "updatedAt"]
+    },
+    "McqRecord": {
+      "title": "McqRecord",
+      "description": "Admin-managed examination-style multiple choice question.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subject": { "type": "string", "enum": ["Pharmacology", "Pharmacotherapeutics", "Clinical Case"] },
+        "examStyle": { "type": "string", "enum": ["SPLE", "OPRA", "NAPLEX", "DHA", "General"] },
+        "question": { "type": "string", "maxLength": 1500 },
+        "correctIndex": { "type": "number" },
+        "explanation": { "type": "string", "maxLength": 1500 },
+        "published": { "type": "boolean" },
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "subject", "examStyle", "question", "correctIndex", "explanation", "published", "authorId", "createdAt", "updatedAt"]
+    },
+    "AssetRecord": {
+      "title": "AssetRecord",
+      "description": "Admin-managed reference metadata for study PDFs and diagrams.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "assetType": { "type": "string", "enum": ["pdf", "diagram"] },
+        "category": { "type": "string", "maxLength": 100 },
+        "url": { "type": "string", "maxLength": 800 },
+        "published": { "type": "boolean" },
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "assetType", "category", "url", "published", "authorId", "createdAt"]
+    },
+    "LoginLog": {
+      "title": "LoginLog",
+      "description": "Immutable sign-in and sign-up audit entry readable only by administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 200 },
+        "college": { "type": "string", "maxLength": 160 },
+        "studyYear": { "type": "string", "maxLength": 60 },
+        "eventType": { "type": "string", "enum": ["login", "signup"] },
+        "device": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "displayName", "eventType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Administrator membership markers keyed by Firebase Auth UID."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and display preferences without PII."
+    },
+    "/users/{uid}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private user email and account metadata isolated from profile."
+    },
+    "/users/{uid}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Saved topics, drugs, and clinical cases."
+    },
+    "/users/{uid}/progress/{topicId}": {
+      "schema": { "$ref": "#/entities/StudyProgress" },
+      "description": "Topic completion status and personal study notes."
+    },
+    "/users/{uid}/mcqAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/McqAttempt" },
+      "description": "History of completed MCQ practice exams."
+    },
+    "/loginLogs/{logId}": {
+      "schema": { "$ref": "#/entities/LoginLog" },
+      "description": "Append-only user sign-in and sign-up audit logs readable only by administrators."
+    },
+    "/topics/{topicId}": {
+      "schema": { "$ref": "#/entities/TopicRecord" },
+      "description": "Admin-managed Pharmacotherapeutics and Pharmacology notes."
+    },
+    "/drugs/{drugId}": {
+      "schema": { "$ref": "#/entities/DrugRecord" },
+      "description": "Admin-managed Drug Database monographs."
+    },
+    "/clinicalCases/{caseId}": {
+      "schema": { "$ref": "#/entities/ClinicalCaseRecord" },
+      "description": "Admin-managed clinical case scenarios."
+    },
+    "/mcqs/{mcqId}": {
+      "schema": { "$ref": "#/entities/McqRecord" },
+      "description": "Admin-managed multiple-choice practice questions."
+    },
+    "/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/AssetRecord" },
+      "description": "Admin-managed PDF and diagram links."
+    }
+  }
+}

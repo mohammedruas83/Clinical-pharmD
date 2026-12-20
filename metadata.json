@@ -1,0 +1,6 @@
+{
+  "name": "Clinical PharmD",
+  "description": "Free clinical pharmacy learning platform for Pharm.D students and healthcare professionals covering Pharmacotherapeutics, Pharmacology, interactive clinical cases, MCQs, and a searchable drug database.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
